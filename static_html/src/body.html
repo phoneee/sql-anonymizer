@@ -1,0 +1,507 @@
+    <header class="header">
+        <h1>🔐 SQL Anonymizer <span class="header-badge">{{HEADER_BADGE}}</span></h1>
+        <div style="display: flex; align-items: center; gap: 12px;">
+            <button class="btn-tutorial" onclick="startTutorial()" id="tutorialBtn">📖 Tutorial</button>
+            <div class="status-pill">
+                <span class="status-dot" id="statusDot"></span>
+                <span id="statusText">Initializing...</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Tutorial Overlay and Tooltip -->
+    <div class="tutorial-overlay" id="tutorialOverlay" onclick="endTutorial()"></div>
+    <div class="tutorial-tooltip" id="tutorialTooltip" style="display: none;">
+        <div class="step-indicator" id="stepIndicator">Step 1 of 6</div>
+        <h4 id="tooltipTitle">Welcome!</h4>
+        <p id="tooltipContent">Let's learn how to anonymize SQL safely.</p>
+        <div class="tutorial-btns">
+            <button class="btn-tutorial-skip" onclick="endTutorial()">Skip</button>
+            <button class="btn-tutorial" onclick="nextTutorialStep()">Next</button>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="loading-banner" id="loadingBanner">
+            <div class="loading-text" id="loadingText">Loading SQL parser engine...</div>
+            <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+        </div>
+
+        <div class="main-grid">
+            <!-- Input Panel -->
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>📝 Original SQL</h2>
+                    <button class="btn-secondary btn-sm" onclick="copyText('inputSql')">Copy</button>
+                </div>
+                <div class="panel-body">
+                    <div class="dialect-section">
+                        <div class="dialect-label">SQL Dialect</div>
+                        <select id="dialectSelect">
+                            <option value="postgres">PostgreSQL</option>
+                            <option value="spark">Spark SQL</option>
+                            <option value="bigquery">BigQuery</option>
+                            <option value="snowflake">Snowflake</option>
+                            <option value="redshift">Redshift</option>
+                            <option value="mysql">MySQL</option>
+                            <option value="hive">Hive</option>
+                            <option value="oracle">Oracle</option>
+                            <option value="tsql">SQL Server</option>
+                        </select>
+                    </div>
+
+                    <div class="naming-mode">
+                        <button id="modeClassified" class="active" onclick="setNamingMode('classified')">Classified (tbl_N, col_N)</button>
+                        <button id="modeRealistic" onclick="setNamingMode('realistic')">Realistic Names</button>
+                        <button id="modeSimple" onclick="setNamingMode('simple')">Simple (anon_N)</button>
+                    </div>
+
+                    <textarea id="inputSql" placeholder="Paste your SQL query here...
+
+Example:
+SELECT c.customer_name, c.email, o.total_amount
+FROM production.customers c
+JOIN production.orders o ON c.id = o.customer_id
+WHERE c.created_at > '2024-01-01'"></textarea>
+
+                    <div class="controls">
+                        <button class="btn-primary" id="anonymizeBtn" onclick="anonymize()" disabled>🎭 Anonymize</button>
+                        <button class="btn-secondary" id="restoreBtn" onclick="restore()" disabled>🔓 Restore</button>
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="keepComments" checked> Keep comments
+                        </label>
+                    </div>
+                    <div class="error-msg" id="errorMsg"></div>
+                </div>
+            </div>
+
+            <!-- Output Panel -->
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>🎭 Anonymized SQL</h2>
+                    <button class="btn-secondary btn-sm" onclick="copyText('outputSql')">Copy</button>
+                </div>
+                <div class="panel-body">
+                    <textarea id="outputSql" readonly placeholder="Anonymized SQL will appear here...
+
+Uses classified prefixes (tbl_N, col_N, sch_N) for type-aware anonymization."></textarea>
+
+                    <div class="controls">
+                        <button class="btn-secondary" onclick="exportMappings('json')">📥 Export JSON</button>
+                        <button class="btn-secondary" onclick="exportMappings('csv')">📥 Export CSV</button>
+                    </div>
+
+                    <div class="mappings-section hidden" id="mappingsSection">
+                        <table class="mappings-table">
+                            <thead><tr><th>Original</th><th>Anonymized</th></tr></thead>
+                            <tbody id="mappingsBody"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="info-badges hidden" id="infoBadges">
+                        <span class="badge"><strong id="infoTables">0</strong> tables</span>
+                        <span class="badge"><strong id="infoCols">0</strong> columns</span>
+                        <span class="badge" id="badgeJoins">No JOINs</span>
+                        <span class="badge" id="badgeCte">No CTEs</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Info Panel - What Gets Anonymized -->
+        <div class="info-panel" id="infoPanel">
+            <h3>
+                <span>💡 What Gets Anonymized?</span>
+                <span class="info-toggle" onclick="toggleInfoPanel()">▲ Hide</span>
+            </h3>
+            <div class="info-columns">
+                <div class="info-column">
+                    <h4>Protected (Anonymized)</h4>
+                    <ul>
+                        <li>✅ Table names <code>→ tbl_N</code></li>
+                        <li>✅ Column names <code>→ col_N</code></li>
+                        <li>✅ Schema names <code>→ sch_N</code></li>
+                        <li>✅ Alias names <code>→ alias_N</code></li>
+                        <li>✅ CTE names <code>→ cte_N</code></li>
+                    </ul>
+                </div>
+                <div class="info-column">
+                    <h4>Preserved (Visible to AI)</h4>
+                    <ul>
+                        <li>📝 SQL keywords (SELECT, WHERE, JOIN)</li>
+                        <li>📝 Literal values ('active', 123, dates)</li>
+                        <li>📝 Functions (COUNT, SUM, AVG)</li>
+                        <li>📝 Operators (=, >, <, LIKE)</li>
+                        <li>📝 Comments (if enabled)</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Diff Panel - Visual Changes -->
+        <div class="diff-panel" id="diffPanel">
+            <div class="diff-header">
+                <h3>📊 Changes Made</h3>
+                <button class="btn-secondary btn-sm" onclick="toggleDiffPanel()">× Close</button>
+            </div>
+            <div class="diff-content">
+                <div class="diff-column">
+                    <h4>Original Names</h4>
+                    <div class="diff-list" id="diffOriginal"></div>
+                </div>
+                <div class="diff-column">
+                    <h4>Anonymized Names</h4>
+                    <div class="diff-list" id="diffAnonymized"></div>
+                </div>
+            </div>
+            <div class="diff-legend">
+                <div class="legend-item"><span class="legend-dot table"></span> Tables</div>
+                <div class="legend-item"><span class="legend-dot column"></span> Columns</div>
+                <div class="legend-item"><span class="legend-dot schema"></span> Schemas</div>
+                <div class="legend-item"><span class="legend-dot alias"></span> Aliases</div>
+            </div>
+        </div>
+
+        <!-- Tutorial Examples Section -->
+        <div class="examples-section">
+            <div class="examples-header" onclick="toggleExamples()">
+                <h3>📚 SQL Examples (click to try)</h3>
+                <span class="examples-toggle" id="examplesToggle">▼ Show</span>
+            </div>
+
+            <!-- Example Filters -->
+            <div class="examples-filters" id="examplesFilters" style="display: none;">
+                <input type="text" class="examples-search" id="exampleSearch" placeholder="🔍 Search examples..." oninput="filterExamples()">
+                <div class="filter-group">
+                    <button class="filter-btn active" data-category="all" onclick="filterByCategory('all')">All</button>
+                    <button class="filter-btn" data-category="getting-started" onclick="filterByCategory('getting-started')">🟢 Getting Started</button>
+                    <button class="filter-btn" data-category="query" onclick="filterByCategory('query')">🔵 Queries</button>
+                    <button class="filter-btn" data-category="operation" onclick="filterByCategory('operation')">🟣 Operations</button>
+                    <button class="filter-btn" data-category="dialect" onclick="filterByCategory('dialect')">🟠 Dialects</button>
+                </div>
+                <div class="filter-group">
+                    <button class="filter-btn difficulty-btn active" data-difficulty="all" onclick="filterByDifficulty('all')">All Levels</button>
+                    <button class="filter-btn difficulty-btn" data-difficulty="1" onclick="filterByDifficulty('1')">⭐</button>
+                    <button class="filter-btn difficulty-btn" data-difficulty="2" onclick="filterByDifficulty('2')">⭐⭐</button>
+                    <button class="filter-btn difficulty-btn" data-difficulty="3" onclick="filterByDifficulty('3')">⭐⭐⭐</button>
+                </div>
+            </div>
+
+            <div class="examples-grid collapsed" id="examplesGrid">
+                <!-- Basic SELECT -->
+                <div class="example-card" data-name="basic" data-category="getting-started" data-difficulty="1" onclick="loadExample('basic')">
+                    <div class="card-header">
+                        <h4>Order Transaction Query (Customer PII)</h4>
+                        <span class="difficulty">⭐</span>
+                    </div>
+                    <span class="tag tag-select">E-COMMERCE</span>
+                    <pre>SELECT customer_id, email, shipping_address FROM ecommerce_prod.customers...</pre>
+                </div>
+
+                <!-- Multi-table JOIN -->
+                <div class="example-card" data-name="join" data-category="query" data-difficulty="2" onclick="loadExample('join')">
+                    <div class="card-header">
+                        <h4>Payment Fraud Detection (Security)</h4>
+                        <span class="difficulty">⭐⭐</span>
+                    </div>
+                    <span class="tag tag-select">E-COMMERCE</span>
+                    <span class="tag tag-join">JOIN</span>
+                    <pre>SELECT customer_id, fraud_score FROM finance_prod.fraud_detection...</pre>
+                </div>
+
+                <!-- LEFT JOIN -->
+                <div class="example-card" data-name="leftjoin" data-category="query" data-difficulty="2" onclick="loadExample('leftjoin')">
+                    <div class="card-header">
+                        <h4>Inventory Tracking (Warehouse Operations)</h4>
+                        <span class="difficulty">⭐⭐</span>
+                    </div>
+                    <span class="tag tag-select">E-COMMERCE</span>
+                    <span class="tag tag-join">LEFT JOIN</span>
+                    <pre>SELECT product_id, warehouse_id, stock_quantity FROM operations_prod...</pre>
+                </div>
+
+                <!-- GROUP BY -->
+                <div class="example-card" data-name="groupby" data-category="getting-started" data-difficulty="1" onclick="loadExample('groupby')">
+                    <div class="card-header">
+                        <h4>Revenue Analysis by Category (Finance)</h4>
+                        <span class="difficulty">⭐</span>
+                    </div>
+                    <span class="tag tag-select">ANALYTICS</span>
+                    <span class="tag tag-agg">GROUP BY</span>
+                    <pre>SELECT product_category, SUM(total_amount) AS revenue FROM ecommerce_prod...</pre>
+                </div>
+
+                <!-- CTE -->
+                <div class="example-card" data-name="cte" data-category="query" data-difficulty="2" onclick="loadExample('cte')">
+                    <div class="card-header">
+                        <h4>Customer Lifetime Value (Marketing)</h4>
+                        <span class="difficulty">⭐⭐</span>
+                    </div>
+                    <span class="tag tag-cte">E-COMMERCE</span>
+                    <span class="tag tag-agg">CTE</span>
+                    <pre>WITH customer_spending AS (SELECT customer_id, SUM(total_amount)...)...</pre>
+                </div>
+
+                <!-- Window Function -->
+                <div class="example-card" data-name="window" data-category="query" data-difficulty="3" onclick="loadExample('window')">
+                    <div class="card-header">
+                        <h4>Product Sales Ranking (Analytics)</h4>
+                        <span class="difficulty">⭐⭐⭐</span>
+                    </div>
+                    <span class="tag tag-window">ANALYTICS</span>
+                    <pre>SELECT product_id, ROW_NUMBER() OVER (PARTITION BY category...)</pre>
+                </div>
+
+                <!-- Subquery -->
+                <div class="example-card" data-name="subquery" data-category="query" data-difficulty="3" onclick="loadExample('subquery')">
+                    <div class="card-header">
+                        <h4>High-Value Customer Identification (Retention)</h4>
+                        <span class="difficulty">⭐⭐⭐</span>
+                    </div>
+                    <span class="tag tag-subquery">E-COMMERCE</span>
+                    <pre>SELECT customer_id FROM ecommerce_prod WHERE lifetime_value...</pre>
+                </div>
+
+                <!-- UNION -->
+                <div class="example-card" data-name="union" data-category="query" data-difficulty="2" onclick="loadExample('union')">
+                    <div class="card-header">
+                        <h4>Multi-Channel Order Consolidation (Revenue)</h4>
+                        <span class="difficulty">⭐⭐</span>
+                    </div>
+                    <span class="tag tag-select">E-COMMERCE</span>
+                    <pre>SELECT order_id, channel FROM online_orders UNION ALL...</pre>
+                </div>
+
+                <!-- Complex Analytics -->
+                <div class="example-card" data-name="analytics" data-category="query" data-difficulty="3" onclick="loadExample('analytics')">
+                    <div class="card-header">
+                        <h4>Warehouse Capacity Planning (Operations)</h4>
+                        <span class="difficulty">⭐⭐⭐</span>
+                    </div>
+                    <span class="tag tag-cte">E-COMMERCE</span>
+                    <span class="tag tag-window">ANALYTICS</span>
+                    <span class="tag tag-agg">CTE</span>
+                    <pre>WITH warehouse_metrics AS (SELECT warehouse_id, fulfillment_rate...)...</pre>
+                </div>
+
+                <!-- INSERT -->
+                <div class="example-card" data-name="insert" data-category="operation" data-difficulty="2" onclick="loadExample('insert')">
+                    <div class="card-header">
+                        <h4>Archive Old Orders (Data Retention)</h4>
+                        <span class="difficulty">⭐⭐</span>
+                    </div>
+                    <span class="tag tag-dml">E-COMMERCE</span>
+                    <span class="tag tag-select">INSERT</span>
+                    <pre>INSERT INTO orders_archive SELECT order_id, customer_id...</pre>
+                </div>
+
+                <!-- UPDATE -->
+                <div class="example-card" data-name="update" data-category="operation" data-difficulty="2" onclick="loadExample('update')">
+                    <div class="card-header">
+                        <h4>Loyalty Tier Upgrade (Rewards Program)</h4>
+                        <span class="difficulty">⭐⭐</span>
+                    </div>
+                    <span class="tag tag-dml">E-COMMERCE</span>
+                    <span class="tag tag-join">UPDATE</span>
+                    <pre>UPDATE customers SET loyalty_tier WHERE total_spending...</pre>
+                </div>
+
+                <!-- Spark -->
+                <div class="example-card" data-name="spark" data-category="dialect" data-difficulty="2" onclick="loadExample('spark')">
+                    <div class="card-header">
+                        <h4>User Activity Event Stream (Monitoring)</h4>
+                        <span class="difficulty">⭐⭐</span>
+                    </div>
+                    <span class="tag tag-select">E-COMMERCE</span>
+                    <span class="tag tag-join">SPARK</span>
+                    <pre>SELECT user_id, event_type LATERAL VIEW explode(actions)...</pre>
+                </div>
+
+                <!-- BigQuery -->
+                <div class="example-card" data-name="bigquery" data-category="dialect" data-difficulty="2" onclick="loadExample('bigquery')">
+                    <div class="card-header">
+                        <h4>Customer Behavior Analytics (BI)</h4>
+                        <span class="difficulty">⭐⭐</span>
+                    </div>
+                    <span class="tag tag-select">ANALYTICS</span>
+                    <span class="tag tag-join">BIGQUERY</span>
+                    <pre>SELECT customer_id, session_id FROM analytics-prod-2024...</pre>
+                </div>
+
+                <!-- Snowflake -->
+                <div class="example-card" data-name="snowflake" data-category="dialect" data-difficulty="2" onclick="loadExample('snowflake')">
+                    <div class="card-header">
+                        <h4>Order Metadata JSON Processing (Billing)</h4>
+                        <span class="difficulty">⭐⭐</span>
+                    </div>
+                    <span class="tag tag-select">E-COMMERCE</span>
+                    <span class="tag tag-join">SNOWFLAKE</span>
+                    <pre>SELECT order_id, line_items LATERAL FLATTEN(order_details)...</pre>
+                </div>
+
+                <!-- Redshift -->
+                <div class="example-card" onclick="loadExample('redshift')">
+                    <h4>Customer Behavior Data Warehouse</h4>
+                    <span class="tag tag-select">ANALYTICS</span>
+                    <span class="tag tag-agg">REDSHIFT</span>
+                    <pre>SELECT customer_id, purchase_pattern FROM analytics_warehouse...</pre>
+                </div>
+
+                <!-- MySQL -->
+                <div class="example-card" onclick="loadExample('mysql')">
+                    <h4>Product Catalog Management (Operations)</h4>
+                    <span class="tag tag-select">E-COMMERCE</span>
+                    <span class="tag tag-subquery">MYSQL</span>
+                    <pre>SELECT product_sku, inventory_count FROM operations_prod...</pre>
+                </div>
+
+                <!-- Hive -->
+                <div class="example-card" onclick="loadExample('hive')">
+                    <h4>App Usage Events ETL (Analytics)</h4>
+                    <span class="tag tag-dml">E-COMMERCE</span>
+                    <span class="tag tag-agg">HIVE</span>
+                    <pre>INSERT INTO user_events SELECT user_id, event_type...</pre>
+                </div>
+
+                <!-- Oracle -->
+                <div class="example-card" onclick="loadExample('oracle')">
+                    <h4>Top Revenue Customers Report (Executive)</h4>
+                    <span class="tag tag-select">FINANCE</span>
+                    <span class="tag tag-subquery">ORACLE</span>
+                    <pre>SELECT customer_id, total_revenue FROM ecommerce_prod...</pre>
+                </div>
+
+                <!-- SQL Server -->
+                <div class="example-card" onclick="loadExample('tsql')">
+                    <h4>Customer Purchase Pattern Analysis (Sales)</h4>
+                    <span class="tag tag-select">E-COMMERCE</span>
+                    <span class="tag tag-join">TSQL</span>
+                    <pre>SELECT customer_id, purchase_frequency CROSS APPLY...</pre>
+                </div>
+
+                <!-- DELETE -->
+                <div class="example-card" onclick="loadExample('delete_stmt')">
+                    <h4>Purge Deactivated Accounts (Data Retention)</h4>
+                    <span class="tag tag-dml">E-COMMERCE</span>
+                    <span class="tag tag-subquery">DELETE</span>
+                    <pre>DELETE FROM customer_contacts WHERE customer_id IN (SELECT...)</pre>
+                </div>
+
+                <!-- MERGE -->
+                <div class="example-card" onclick="loadExample('merge')">
+                    <h4>Customer Address Reconciliation (Data Quality)</h4>
+                    <span class="tag tag-dml">E-COMMERCE</span>
+                    <span class="tag tag-select">MERGE</span>
+                    <pre>MERGE INTO customer_addresses SET verified_address...</pre>
+                </div>
+
+                <!-- TRUNCATE -->
+                <div class="example-card" onclick="loadExample('truncate')">
+                    <h4>Clear Billing Staging (Monthly Cycle)</h4>
+                    <span class="tag tag-dml">FINANCE</span>
+                    <pre>TRUNCATE TABLE billing_staging; INSERT customer_id...</pre>
+                </div>
+
+                <!-- CREATE INDEX -->
+                <div class="example-card" onclick="loadExample('create_index')">
+                    <h4>Index Order and Customer Tables (Performance)</h4>
+                    <span class="tag tag-dml">E-COMMERCE</span>
+                    <span class="tag tag-agg">DDL</span>
+                    <pre>CREATE INDEX ON orders (customer_id, order_date DESC...)...</pre>
+                </div>
+
+                <!-- ALTER TABLE -->
+                <div class="example-card" onclick="loadExample('alter_table')">
+                    <h4>Add Subscription Features (Product Launch)</h4>
+                    <span class="tag tag-dml">E-COMMERCE</span>
+                    <span class="tag tag-join">DDL</span>
+                    <pre>ALTER TABLE subscription_plans ADD auto_renew_enabled...</pre>
+                </div>
+
+                <!-- EXISTS -->
+                <div class="example-card" onclick="loadExample('exists_query')">
+                    <h4>Loyalty Rewards Eligibility (FY2024)</h4>
+                    <span class="tag tag-select">E-COMMERCE</span>
+                    <span class="tag tag-subquery">EXISTS</span>
+                    <pre>SELECT customer_id, loyalty_points WHERE EXISTS (orders...)...</pre>
+                </div>
+
+                <!-- INTERSECT/EXCEPT -->
+                <div class="example-card" onclick="loadExample('set_operations')">
+                    <h4>Premium Customer Segmentation (VIP Program)</h4>
+                    <span class="tag tag-select">E-COMMERCE</span>
+                    <pre>SELECT customer_id FROM premium_tier INTERSECT... EXCEPT...</pre>
+                </div>
+
+                <!-- Recursive CTE -->
+                <div class="example-card" onclick="loadExample('recursive_cte')">
+                    <h4>Product Category Hierarchy (Catalog)</h4>
+                    <span class="tag tag-cte">E-COMMERCE</span>
+                    <span class="tag tag-join">RECURSIVE</span>
+                    <pre>WITH RECURSIVE category_tree AS (SELECT category_id, parent_id...)...</pre>
+                </div>
+
+                <!-- CASE Expression -->
+                <div class="example-card" onclick="loadExample('case_expr')">
+                    <h4>Customer Support Tier Routing (Service)</h4>
+                    <span class="tag tag-select">E-COMMERCE</span>
+                    <span class="tag tag-window">CASE</span>
+                    <pre>CASE WHEN lifetime_spending >= 5000 THEN 'VIP'... customer_id...</pre>
+                </div>
+
+                <!-- Scalar Subquery -->
+                <div class="example-card" onclick="loadExample('scalar_subquery')">
+                    <h4>Customer Lifetime Metrics (Marketing)</h4>
+                    <span class="tag tag-select">ANALYTICS</span>
+                    <span class="tag tag-subquery">SCALAR</span>
+                    <pre>SELECT customer_id, (SELECT SUM(total_amount) FROM orders...)...</pre>
+                </div>
+
+                <!-- Three-Level ID -->
+                <div class="example-card" onclick="loadExample('three_level_id')">
+                    <h4>Rewards Program Analytics (Loyalty)</h4>
+                    <span class="tag tag-dialect">ANALYTICS</span>
+                    <span class="tag tag-join">BIGQUERY</span>
+                    <pre>FROM analytics-prod-2024.ecommerce_warehouse.rewards JOIN...</pre>
+                </div>
+
+                <!-- CREATE VIEW -->
+                <div class="example-card" onclick="loadExample('create_view')">
+                    <h4>Customer 360 View (Profile Aggregation)</h4>
+                    <span class="tag tag-dml">E-COMMERCE</span>
+                    <span class="tag tag-agg">DDL</span>
+                    <pre>CREATE VIEW customer_360 AS SELECT customer_id, email, total_orders...</pre>
+                </div>
+
+                <!-- UPSERT -->
+                <div class="example-card" onclick="loadExample('upsert')">
+                    <h4>Product Inventory Upsert (Stock Management)</h4>
+                    <span class="tag tag-dml">E-COMMERCE</span>
+                    <span class="tag tag-join">UPSERT</span>
+                    <pre>INSERT INTO inventory (product_id, quantity...) ON CONFLICT...</pre>
+                </div>
+
+                <!-- VALUES Clause -->
+                <div class="example-card" onclick="loadExample('values_clause')">
+                    <h4>Customer Segment Classification (Campaigns)</h4>
+                    <span class="tag tag-select">ANALYTICS</span>
+                    <span class="tag tag-cte">VALUES</span>
+                    <pre>FROM (VALUES ('vip_diamond'...) SELECT customer_id...</pre>
+                </div>
+
+                <!-- FULL OUTER JOIN -->
+                <div class="example-card" onclick="loadExample('full_outer_join')">
+                    <h4>Order/Payment Reconciliation (Finance Audit)</h4>
+                    <span class="tag tag-join">FINANCE</span>
+                    <span class="tag tag-window">FULL JOIN</span>
+                    <pre>FULL OUTER JOIN ON order_id WHERE payment mismatch...</pre>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <p><strong>Zero Data Transmission</strong> — All processing happens locally. Type-aware anonymization (tbl_N, col_N).</p>
+        </footer>
+    </div>
+
+    <div class="copy-toast" id="copyToast">Copied to clipboard!</div>

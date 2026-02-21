@@ -1,0 +1,318 @@
+# ============================================
+# SQL Anonymizer - Git Ignore Configuration
+# ============================================
+
+# Python
+# ------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+wheelhouse/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+*.manifest
+*.spec
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Testing & Coverage
+# ------------------
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+cover/
+test-results/
+*.benchmark.json
+*.prof
+*.lprof
+*.stats
+.benchmarks/
+
+# Virtual Environments
+# --------------------
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+.python-version
+Pipfile.lock
+poetry.lock
+.pdm.toml
+__pypackages__/
+
+# IDEs & Editors
+# --------------
+.idea/
+.vscode/
+*.code-workspace
+*.swp
+*.swo
+*.swn
+*~
+.#*
+\#*#
+.spyderproject
+.spyproject
+.ropeproject
+
+# OS Files
+# --------
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+
+# Project Specific
+# ----------------
+# Pyodide runtime (13MB binary — build with scripts/build_offline.sh)
+static_html/pyodide/
+static_html/.DS_Store
+
+# Test files that might contain sensitive data
+test_*.py
+demo_*.py
+debug_*.py
+temp_*.py
+example_*.py
+test_queries/
+*.test.sql
+*.prod.sql
+*_test.sql
+*_demo.sql
+
+# Anonymization outputs and mappings
+anonymized_output/
+mappings_output/
+*.mapping.json
+*.anon.sql
+mapping.json
+mappings_*.json
+anonymized_*.sql
+reversed_*.sql
+*_anonymized.sql
+*_mappings.json
+
+# Session and temporary files
+session_mappings/
+web_uploads/
+cache/
+*.tmp
+*.temp
+temp/
+tmp/
+
+# Local configuration
+config.local.yaml
+config.local.yml
+.env.local
+.env.*.local
+.env.production
+.env.development
+.env.test
+*.local.json
+local_*.json
+
+# Logs
+*.log
+logs/
+*.log.*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Build artifacts
+.ruff_cache/
+mypy_cache/
+.dmypy.json
+dmypy.json
+.pytype/
+cython_debug/
+
+# Documentation builds
+docs/_build/
+docs/api/
+site/
+
+# CI/CD
+.gitlab-ci-local/
+.github-ci-local/
+.pre-commit-config.yaml.bak
+
+# Jupyter Notebooks
+.ipynb_checkpoints
+*.ipynb
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+db.sqlite3
+db.sqlite3-journal
+
+# Rust/Cargo (if using Rust extensions)
+target/
+rust/target/
+sql_anonymizer_core/target/
+Cargo.lock
+**/*.rs.bk
+*.pdb
+sql_anonymizer/_rust.*.so
+sql_anonymizer/_rust.*.pyd
+sql_anonymizer/_rust.*.dll
+
+# Node.js (for web UI)
+node_modules/
+npm-debug.log
+yarn-error.log
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# Flask instance folder
+instance/
+.webassets-cache
+
+# Backup files
+*.bak
+*.backup
+*_backup.*
+backup/
+
+# Archives
+*.zip
+*.tar
+*.tar.gz
+*.rar
+*.7z
+
+# CodeViz files (keep only workspace definition)
+# .codeviz/  # Keep this for architecture visualization
+
+# Tool versions
+.tool-versions
+
+# macOS resource forks
+*.rsrc
+
+# Windows image file caches
+Thumbs.db
+ehthumbs.db
+
+# Folder config file
+Desktop.ini
+
+# Recycle Bin used on file shares
+$RECYCLE.BIN/
+
+# VS Code specific
+.history/
+*.vsix
+
+# JetBrains specific
+*.iml
+.idea/
+*.iws
+*.ipr
+out/
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# TextMate
+*.tmproj
+*.tmproject
+tmtags
+
+# Vim
+[._]*.s[a-v][a-z]
+[._]*.sw[a-p]
+[._]s[a-v][a-z]
+[._]sw[a-p]
+Session.vim
+.netrwhist
+tags
+
+# Emacs
+*~
+\#*\#
+/.emacs.desktop
+/.emacs.desktop.lock
+*.elc
+auto-save-list
+tramp
+.\#*
+
+# Project development files to ignore
+# ------------------------------------
+# Keep only essential demo files, ignore test iterations
+ai_session.json
+diagnosis_session.json
+real_file_session.json
+deploy.sh
+*.sh.bak
+
+# SQL test files (sensitive or temporary)
+for_ai.sql
+example_query.sql
+test_*.sql
+demo_*.sql
+
+# Temporary Python scripts for testing
+test_*.py
+demo_*.py
+debug_*.py
+
+# Old documentation (keep only current)
+*_OLD.md
+*_BACKUP.md
+TODO.md
+NOTES.md
+
+# Benchmark and profiling results
+benchmark_*.json
+profile_*.json
+perf_*.txt
+
+# Keep Claude instructions
+# !CLAUDE.md
+# !.claude/
+
+# Keep CodeViz workspace
+# !.codeviz/
+
+# Keep kiro specs
+# !.kiro/
